@@ -1042,6 +1042,7 @@ $string['riskreview:confirmedgradefeedback'] = 'Proctoring violation confirmed. 
 $string['riskreview:confirmednotice'] = 'Proctoring violation confirmed. The attempt grade remains held at zero, and the high-risk retake lockout remains active if enabled.';
 $string['riskreview:confirmedstudentbody'] = 'Your proctored attempt has been reviewed and a proctoring violation was confirmed (risk score {$a->score}/100, threshold {$a->threshold}/100). The attempt grade is zero and certificate eligibility is withheld. {$a->questions}';
 $string['riskreview:confirmedstudenttitle'] = 'Proctoring violation confirmed';
+$string['riskreview:gradewithheldrow'] = 'Withheld while your attempt is under proctoring review';
 $string['riskreview:gradefeedback'] = 'Proctoring review required. Grade and certificate release are held. Risk score: {$a}/100.';
 $string['riskreview:lockoutmessage'] = 'You cannot retake this quiz until {$a} because a prior proctored attempt was flagged high risk.';
 $string['riskreview:lockoutuntil'] = 'Retake blocked until {$a}';

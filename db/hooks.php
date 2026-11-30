@@ -35,4 +35,9 @@ $callbacks = [
         'hook' => \core\hook\navigation\primary_extend::class,
         'callback' => [\quizaccess_proctoring\hook_callbacks::class, 'extend_primary_navigation'],
     ],
+    [
+        // A held attempt's marks stay off the student's quiz page (CPIT-541).
+        'hook' => \core\hook\output\before_http_headers::class,
+        'callback' => [\quizaccess_proctoring\hook_callbacks::class, 'before_http_headers'],
+    ],
 ];
