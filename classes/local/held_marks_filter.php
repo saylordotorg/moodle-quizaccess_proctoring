@@ -38,6 +38,11 @@ namespace quizaccess_proctoring\local;
  * grade is withheld. Dropping what is not known to be safe, rather than what is known to be a
  * mark, means a row Moodle adds later is hidden until someone decides it may be shown.
  *
+ * Once a violation is confirmed (or the attempt is failed automatically) the hold is no longer
+ * active, but that attempt officially scores zero while its marks are still on it. Its summary
+ * alone is then filtered, found by the attempt number in the summary's caption, and says the
+ * attempt scores zero; the student's other attempts show their marks as usual.
+ *
  * This covers the quiz page only. The attempt review page and the mobile app read the marks
  * their own way; exams that withhold grades do not allow review.
  */
@@ -62,6 +67,38 @@ final class held_marks_filter {
             'userid' => $userid,
             'status' => QUIZACCESS_PROCTORING_RISK_HOLD_ACTIVE,
         ]);
+    }
+
+    /**
+     * Attempt numbers of the student's attempts that score zero because of a decided hold.
+     *
+     * @param int $quizid Quiz instance id (quiz.id).
+     * @param int $userid Student id.
+     * @return int[] Attempt numbers (quiz_attempts.attempt), lowest first.
+     */
+    public static function voided_attempt_numbers(int $quizid, int $userid): array {
+        global $CFG, $DB;
+
+        if ($quizid <= 0 || $userid <= 0) {
+            return [];
+        }
+        require_once($CFG->dirroot . '/mod/quiz/accessrule/proctoring/lib.php');
+
+        [$insql, $params] = $DB->get_in_or_equal(
+            [QUIZACCESS_PROCTORING_RISK_HOLD_CONFIRMED, QUIZACCESS_PROCTORING_RISK_HOLD_AUTO_FAILED],
+            SQL_PARAMS_NAMED,
+            'voided'
+        );
+        $numbers = $DB->get_fieldset_sql(
+            "SELECT DISTINCT qa.attempt
+               FROM {quizaccess_proctoring_risk_holds} h
+               JOIN {quiz_attempts} qa ON qa.id = h.attemptid
+              WHERE h.quizinstance = :quizid AND h.userid = :userid AND qa.userid = :attemptuserid
+                    AND h.status $insql
+           ORDER BY qa.attempt",
+            ['quizid' => $quizid, 'userid' => $userid, 'attemptuserid' => $userid] + $params
+        );
+        return array_map('intval', $numbers);
     }
 
     /**
@@ -91,15 +128,29 @@ final class held_marks_filter {
      * @return bool True when the page will be filtered.
      */
     public static function start(string $pagetype, int $quizid, int $userid): bool {
-        if ($pagetype !== 'mod-quiz-view' || !self::applies($quizid, $userid)) {
+        if ($pagetype !== 'mod-quiz-view') {
             return false;
+        }
+
+        // An active hold withholds the whole result, so every attempt is covered. Without one,
+        // only the attempts a decided hold scores as zero are.
+        $captions = null;
+        $text = get_string('riskreview:gradewithheldrow', 'quizaccess_proctoring');
+        if (!self::applies($quizid, $userid)) {
+            $captions = [];
+            foreach (self::voided_attempt_numbers($quizid, $userid) as $number) {
+                $captions[] = get_string('summaryofattemptscaption', 'quiz', $number);
+            }
+            if (!$captions) {
+                return false;
+            }
+            $text = get_string('riskreview:gradevoidedrow', 'quizaccess_proctoring');
         }
 
         $safetitles = self::safe_titles();
         $title = get_string('gradenoun');
-        $text = get_string('riskreview:gradewithheldrow', 'quizaccess_proctoring');
-        ob_start(static function (string $html) use ($safetitles, $title, $text): string {
-            return self::filter($html, $safetitles, $title, $text);
+        ob_start(static function (string $html) use ($safetitles, $title, $text, $captions): string {
+            return self::filter($html, $safetitles, $title, $text, $captions);
         });
         return true;
     }
@@ -114,19 +165,34 @@ final class held_marks_filter {
      * @param string[] $safetitles Row titles to keep, as plain text.
      * @param string $withheldtitle Title of the row that replaces the dropped ones.
      * @param string $withheldtext Its text.
+     * @param string[]|null $captions Captions of the only summaries to change, or null for all of them.
      * @return string The page without the marks.
      */
-    public static function filter(string $html, array $safetitles, string $withheldtitle, string $withheldtext): string {
+    public static function filter(
+        string $html,
+        array $safetitles,
+        string $withheldtitle,
+        string $withheldtext,
+        ?array $captions = null
+    ): string {
         if (strpos($html, 'quizreviewsummary') === false) {
             return $html;
         }
 
         $safe = array_map([self::class, 'normalise'], $safetitles);
+        $only = $captions === null ? null : array_map([self::class, 'normalise'], $captions);
         $row = '<tr><th class="cell" scope="row">' . s($withheldtitle) . '</th><td class="cell">' . s($withheldtext) . '</td></tr>';
 
         $result = preg_replace_callback(
             '~(<table\b[^>]*\bquizreviewsummary\b[^>]*>)(.*?)(</table>)~s',
-            static function (array $table) use ($safe, $row): string {
+            static function (array $table) use ($safe, $row, $only): string {
+                if ($only !== null) {
+                    $caption = preg_match('~<caption\b[^>]*>(.*?)</caption>~s', $table[2], $found)
+                        ? self::normalise($found[1]) : '';
+                    if (!in_array($caption, $only, true)) {
+                        return $table[0];
+                    }
+                }
                 $dropped = false;
                 $body = preg_replace_callback(
                     '~<tr\b[^>]*>\s*<th\b[^>]*>(.*?)</th>\s*<td\b[^>]*>.*?</td>\s*</tr>~s',

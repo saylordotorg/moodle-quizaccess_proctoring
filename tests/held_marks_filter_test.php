@@ -52,10 +52,11 @@ final class held_marks_filter_test extends advanced_testcase {
      *
      * @return string HTML from the quiz renderer.
      */
-    private function rendered_summary(): string {
+    private function rendered_summary(int $attemptnumber = 1): string {
         global $PAGE;
 
         $summary = new attempt_summary_information();
+        $summary->set_caption(get_string('summaryofattemptscaption', 'quiz', $attemptnumber));
         $summary->add_item('state', get_string('attemptstate', 'quiz'), 'Finished');
         $summary->add_item('startedon', get_string('startedon', 'quiz'), 'Thursday, 26 November 2026, 4:40 AM');
         $summary->add_item('completedon', get_string('completedon', 'quiz'), 'Thursday, 26 November 2026, 4:54 AM');
@@ -73,15 +74,40 @@ final class held_marks_filter_test extends advanced_testcase {
      * Run the filter with the strings the page would use.
      *
      * @param string $html Page HTML.
+     * @param string[]|null $captions Captions of the only summaries to change, or null for all.
      * @return string Filtered HTML.
      */
-    private function filter(string $html): string {
+    private function filter(string $html, ?array $captions = null): string {
         return held_marks_filter::filter(
             $html,
             held_marks_filter::safe_titles(),
             get_string('gradenoun'),
-            get_string('riskreview:gradewithheldrow', 'quizaccess_proctoring')
+            get_string('riskreview:gradewithheldrow', 'quizaccess_proctoring'),
+            $captions
         );
+    }
+
+    /**
+     * When only some attempts are named, only their summaries lose their marks.
+     */
+    public function test_only_the_named_attempts_are_filtered(): void {
+        $this->resetAfterTest();
+        $first = $this->rendered_summary(1);
+        $second = $this->rendered_summary(2);
+        // Moodle prints the caption this relies on.
+        $this->assertStringContainsString(get_string('summaryofattemptscaption', 'quiz', 1), $first);
+
+        $filtered = $this->filter($first . '<hr>' . $second, [get_string('summaryofattemptscaption', 'quiz', 1)]);
+
+        [$filteredfirst, $filteredsecond] = explode('<hr>', $filtered);
+        $this->assertStringNotContainsString('27.00/30.00', $filteredfirst);
+        $this->assertStringContainsString('14 mins 36 secs', $filteredfirst);
+        $this->assertSame($second, $filteredsecond);
+
+        // Attempt 1 is not attempt 10, and naming no attempt changes nothing.
+        $tenth = $this->rendered_summary(10);
+        $this->assertSame($tenth, $this->filter($tenth, [get_string('summaryofattemptscaption', 'quiz', 1)]));
+        $this->assertSame($first, $this->filter($first, []));
     }
 
     /**
@@ -217,5 +243,47 @@ final class held_marks_filter_test extends advanced_testcase {
         // Once the hold is released the marks are the student's to see again.
         $this->assertTrue(quizaccess_proctoring_release_risk_hold($holdid, 2));
         $this->assertFalse(held_marks_filter::applies((int)$quiz->id, (int)$held->id));
+        $this->assertSame([], held_marks_filter::voided_attempt_numbers((int)$quiz->id, (int)$held->id));
+        $this->assertFalse(held_marks_filter::start('mod-quiz-view', (int)$quiz->id, (int)$held->id));
+
+        // A second attempt is held and the violation confirmed: it scores zero, so its marks stay
+        // off the page, while the first attempt's are shown.
+        $secondid = (int)$DB->insert_record('quiz_attempts', (object)[
+            'quiz' => $quiz->id,
+            'userid' => $held->id,
+            'attempt' => 2,
+            'uniqueid' => 910001,
+            'layout' => '1,0',
+            'currentpage' => 0,
+            'preview' => 0,
+            'state' => 'finished',
+            'timestart' => $now - 500,
+            'timefinish' => $now - 30,
+            'timemodified' => $now,
+            'timemodifiedoffline' => 0,
+            'timecheckstate' => null,
+            'sumgrades' => 9,
+        ]);
+        $secondhold = quizaccess_proctoring_apply_risk_hold((int)$course->id, (int)$cm->id, (int)$held->id, $secondid, 0, 90, 80);
+        $this->assertTrue(quizaccess_proctoring_confirm_risk_hold($secondhold, 2));
+        $this->assertFalse(held_marks_filter::applies((int)$quiz->id, (int)$held->id));
+        $this->assertSame([2], held_marks_filter::voided_attempt_numbers((int)$quiz->id, (int)$held->id));
+        $this->assertSame([], held_marks_filter::voided_attempt_numbers((int)$quiz->id, (int)$other->id));
+
+        $page = $this->rendered_summary(1) . '<hr>' . $this->rendered_summary(2);
+        ob_start();
+        $level = ob_get_level();
+        $started = held_marks_filter::start('mod-quiz-view', (int)$quiz->id, (int)$held->id);
+        $filtering = ob_get_level() === $level + 1;
+        echo $page;
+        if ($filtering) {
+            ob_end_flush();
+        }
+        [$firstattempt, $secondattempt] = explode('<hr>', ob_get_clean());
+        $this->assertTrue($started);
+        $this->assertTrue($filtering);
+        $this->assertStringContainsString('27.00/30.00', $firstattempt);
+        $this->assertStringNotContainsString('27.00/30.00', $secondattempt);
+        $this->assertStringContainsString(get_string('riskreview:gradevoidedrow', 'quizaccess_proctoring'), $secondattempt);
     }
 }
