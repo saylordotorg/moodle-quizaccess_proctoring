@@ -18,6 +18,7 @@ namespace quizaccess_proctoring;
 
 use core\hook\navigation\primary_extend;
 use core\hook\output\after_standard_main_region_html_generation;
+use core\hook\output\before_http_headers;
 
 /**
  * Hook callbacks for quizaccess_proctoring.
@@ -71,5 +72,31 @@ class hook_callbacks {
             null,
             'quizaccess_proctoring_reviewqueue'
         );
+    }
+
+    /**
+     * Keep a held attempt's marks off the student's quiz page (CPIT-541).
+     *
+     * The quiz page prints each attempt's marks from the attempt itself, which a hold leaves in
+     * place, and offers no way to change that; {@see local\held_marks_filter} takes them out of
+     * the page as it is sent. Nothing here may stop a page from loading, so any failure leaves
+     * the page as it was and is logged.
+     *
+     * @param before_http_headers $hook The hook.
+     */
+    public static function before_http_headers(before_http_headers $hook): void {
+        global $PAGE, $USER;
+
+        if (CLI_SCRIPT || AJAX_SCRIPT || WS_SERVER || during_initial_install() || !isloggedin() || isguestuser()) {
+            return;
+        }
+        try {
+            if ($PAGE->pagetype !== 'mod-quiz-view' || empty($PAGE->cm) || $PAGE->cm->modname !== 'quiz') {
+                return;
+            }
+            local\held_marks_filter::start($PAGE->pagetype, (int)$PAGE->cm->instance, (int)$USER->id);
+        } catch (\Throwable $e) {
+            debugging('quizaccess_proctoring: could not filter held marks: ' . $e->getMessage(), DEBUG_DEVELOPER);
+        }
     }
 }
