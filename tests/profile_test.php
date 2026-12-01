@@ -253,6 +253,13 @@ final class profile_test extends advanced_testcase {
         $this->assertStringContainsString(get_string('browser:firefox', 'quizaccess_proctoring'), $message);
         $this->assertFalse($rule($plainquiz)->prevent_new_attempt(0, null));
 
+        // The message is the bold line on the page, and the line asking for a webcam is left out
+        // for a student who cannot start; a quiz that lets the browser in still asks for it (CPIT-538).
+        $webcamline = get_string('proctoringheader', 'quizaccess_proctoring');
+        $this->assertStringStartsWith('<strong', $message);
+        $this->assertNotContains($webcamline, $rule($acequiz)->description());
+        $this->assertContains($webcamline, $rule($plainquiz)->description());
+
         \core_useragent::instance(true, 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) '
             . 'Chrome/130.0.0.0 Safari/537.36 Edg/130.0.0.0');
         $this->assertFalse($rule($acequiz)->prevent_new_attempt(0, null));
