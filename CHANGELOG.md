@@ -1,6 +1,10 @@
 # Changelog
 All notable changes to this project will be documented in this file.
 
+# v1.25.4 — 2026-12-01
+- **A student who is turned away sees that first (CPIT-538, Student Affairs).** On an exam that does not allow the student's browser, or that needs a computer when they are on a phone or tablet, the quiz page still opened with the bold line "To continue with this quiz attempt you must open your webcam…", and the reason they could not start was in plain text further down. The webcam line is now left out for a student who cannot start, and the message saying which browser or device to use is the bold line. Students who can start see the page as before.
+  - The Moodle app still receives the message as plain text.
+
 # v1.25.3 — 2026-11-30
 - **A held attempt's marks no longer show on the student's quiz page (CPIT-541, Student Affairs).** A hold emptied the gradebook grade and the quiz's "Highest grade", but the "Your attempts" list on the quiz page still printed each attempt's Points and Grade, so a student told their grade was withheld could read "9.00 out of 10.00" just below. While a student has an active hold on a quiz, each attempt in that list now shows its status, start and finish times and duration, and one row reading "Grade: Withheld while your attempt is under proctoring review". Points, grade, any extra grade items and the overall feedback are left out, for every attempt on that quiz, since any of them would give the withheld result away. They return when the hold is released.
   - When a reviewer confirms the violation, or the attempt was failed automatically, that attempt scores zero. Its own entry in the list then reads "Grade: Zero: a proctoring violation was recorded for this attempt" instead of the marks it would have had; the student's other attempts show their marks as usual.

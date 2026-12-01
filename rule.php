@@ -2191,17 +2191,29 @@ class quizaccess_proctoring extends quizaccess_proctoring_parent_class_alias {
             );
         }
 
-        if ($this->mobile_screen_share_blocks_attempt()) {
-            return get_string('mobilescreenshare:blocked', 'quizaccess_proctoring');
-        }
-
-        // Exams whose profile allows only some browsers turn the others away before the precheck.
-        $browserblock = $this->browser_block_message();
-        if ($browserblock !== null) {
-            return $browserblock;
+        // A phone where the exam needs a computer, or a browser the exam's profile does not allow,
+        // is turned away before the precheck.
+        $turnedaway = $this->turned_away_message();
+        if ($turnedaway !== null) {
+            // The one thing this student has to act on, so it stands out on the page (CPIT-538).
+            // The app reads these reasons as plain text and rejects markup.
+            return $this->is_web_service_request() ? $turnedaway
+                : html_writer::tag('strong', s($turnedaway), ['class' => 'proctoring-turned-away']);
         }
 
         return false;
+    }
+
+    /**
+     * Why this device or browser may not start the exam, or null when it may.
+     *
+     * @return string|null Plain text telling the student what to use instead.
+     */
+    private function turned_away_message(): ?string {
+        if ($this->mobile_screen_share_blocks_attempt()) {
+            return get_string('mobilescreenshare:blocked', 'quizaccess_proctoring');
+        }
+        return $this->browser_block_message();
     }
 
     /**
@@ -2493,10 +2505,13 @@ class quizaccess_proctoring extends quizaccess_proctoring_parent_class_alias {
             }
         }
 
-        // Messages for the quiz view page.
-        $messages = [
-            get_string('proctoringheader', 'quizaccess_proctoring'),
-        ];
+        // Messages for the quiz view page. A student whose phone or browser is turned away cannot
+        // open a webcam here, so the bold line asking for it is left out: the only bold line on
+        // the page is then the one saying what to use instead (CPIT-538, Student Affairs).
+        $messages = [];
+        if ($this->turned_away_message() === null) {
+            $messages[] = get_string('proctoringheader', 'quizaccess_proctoring');
+        }
         // The site's own instructions for its students, above the start button (CPIT-478).
         $instructions = self::launch_instructions();
         if ($instructions !== '') {
