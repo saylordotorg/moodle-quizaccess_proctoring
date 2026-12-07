@@ -2452,10 +2452,12 @@ class quizaccess_proctoring extends quizaccess_proctoring_parent_class_alias {
             // (CPIT-454, Student Affairs).
             // A phone's browser only helps where the exam can run without sharing a screen.
             $appnotice = $this->phone_browser_can_take_exam() ? 'appusebrowser' : 'appusecomputer';
-            $messages = [
-                clean_param(get_string($appnotice, 'quizaccess_proctoring'), PARAM_TEXT),
-                clean_param(get_string('proctoringheader', 'quizaccess_proctoring'), PARAM_TEXT),
-            ];
+            $messages = [clean_param(get_string($appnotice, 'quizaccess_proctoring'), PARAM_TEXT)];
+            // A student who is turned away cannot open a webcam from this device, in the app as
+            // on the page (CPIT-538, Codex review).
+            if ($this->turned_away_message() === null) {
+                $messages[] = clean_param(get_string('proctoringheader', 'quizaccess_proctoring'), PARAM_TEXT);
+            }
             $instructions = self::launch_instructions();
             if ($instructions !== '') {
                 $messages[] = clean_param(html_to_text($instructions, 0, false), PARAM_TEXT);
