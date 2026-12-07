@@ -190,7 +190,7 @@ final class device_test extends advanced_testcase {
 
     /**
      * The browser notice follows the site's allowed browsers, and a quiz's profile over the site's
-     * (CPIT-538): Safari is only called usable where it may start the exam.
+     * (CPIT-538): Safari is named only where it is turned away.
      */
     public function test_supported_browsers_message_follows_policy(): void {
         $this->resetAfterTest();
@@ -198,7 +198,7 @@ final class device_test extends advanced_testcase {
 
         set_config('allowedbrowsers', 'any', $component);
         $this->assertSame(get_string('supportedbrowsers', $component), device::supported_browsers_message());
-        $this->assertStringContainsString('Safari works', device::supported_browsers_message());
+        $this->assertStringNotContainsString('Safari', device::supported_browsers_message());
 
         set_config('allowedbrowsers', 'nosafari', $component);
         $this->assertSame(get_string('supportedbrowsers_nosafari', $component), device::supported_browsers_message());
