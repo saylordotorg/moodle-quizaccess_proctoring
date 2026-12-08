@@ -188,8 +188,9 @@ final class attempt_debug_log_test extends advanced_testcase {
         $this->resetAfterTest();
         $start = 1700000000;
         $rows = [(object)['courseid' => 2, 'quizid' => 3, 'userid' => 4, 'attemptid' => 5, 'reportid' => 6,
-            'eventtype' => 'monitoring_started', 'timemodified' => $start,
-            'eventdetail' => json_encode(['version' => 1, 'webcam' => true, 'screen' => true, 'interval' => 30])]];
+            'eventtype' => 'monitoring_started',
+            'eventdetail' => json_encode(['version' => 1, 'webcam' => true, 'screen' => true, 'interval' => 30]),
+            'timemodified' => $start]];
         for ($i = 1; $i <= attempt_debug_log::MAX_EVENTS + 2; $i++) {
             $rows[] = (object)['courseid' => 2, 'quizid' => 3, 'userid' => 4, 'attemptid' => 5, 'reportid' => 6,
                 'eventtype' => 'focus_lost', 'eventdetail' => '{}', 'timemodified' => $start + $i];
