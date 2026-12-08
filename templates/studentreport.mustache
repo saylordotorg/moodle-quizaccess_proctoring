@@ -100,6 +100,7 @@
             "hasevents": true,
             "eventsheading": "Raw events (1 of 1)",
             "partial": false,
+            "truncated": "",
             "events": [{"id": 9001, "time": "14:41:10", "delay": "2s", "late": false, "type": "screen_share_stopped", "visibility": "visible", "hasscreenshot": false, "detail": "{\"reason\":\"persistent_monitor_unavailable\"}"}]
         }
     }
@@ -795,6 +796,7 @@
         <a class="btn btn-secondary btn-sm mb-2" href="{{downloadurl}}">{{#str}}debuglog:download, quizaccess_proctoring{{/str}}</a>
     </div>
 
+    {{#truncated}}<div class="alert alert-warning py-2">{{truncated}}</div>{{/truncated}}
     <dl class="proctoring-debuglog-facts">
         {{#facts}}<div><dt>{{label}}</dt><dd>{{value}}</dd></div>{{/facts}}
         <div><dt>{{#str}}debuglog:factcaptures, quizaccess_proctoring{{/str}}</dt><dd>{{capturecount}}</dd></div>

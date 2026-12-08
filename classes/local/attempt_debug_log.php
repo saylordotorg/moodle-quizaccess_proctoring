@@ -94,11 +94,14 @@ final class attempt_debug_log {
             'quizaccess_proctoring_events',
             $where,
             $params,
-            'id ASC',
+            // Newest first, so an attempt past the limit loses its start, not the end, where the
+            // problem being diagnosed usually still shows (Codex review).
+            'id DESC',
             'id, eventtype, eventdetail, pagevisibility, currenturl, screenshoturl, timemodified, capturedat, requestid',
             0,
             self::MAX_EVENTS
         );
+        $names = self::student_names($userid);
 
         $events = [];
         $snapshot = null;
@@ -108,9 +111,11 @@ final class attempt_debug_log {
                 // Kept as it was stored: unparseable detail is itself something to diagnose.
                 $detail = (string)$record->eventdetail === '' ? [] : ['raw' => (string)$record->eventdetail];
             }
+            $detail = self::without_personal_text((string)$record->eventtype, $detail, $names);
             $server = (int)$record->timemodified;
             $client = (int)$record->capturedat;
-            if ($record->eventtype === 'monitoring_started' && $snapshot === null) {
+            if ($record->eventtype === 'monitoring_started') {
+                // Rows arrive newest first; the attempt's snapshot is its earliest.
                 $snapshot = $detail;
             }
             $events[] = [
@@ -128,6 +133,20 @@ final class attempt_debug_log {
                 'requestid' => $record->requestid === null ? null : (string)$record->requestid,
                 'detail' => $detail,
             ];
+        }
+        if ($snapshot === null && $total > count($events)) {
+            // The snapshot is the attempt's first event, which is the one a cut log has lost.
+            $first = $DB->get_records_select(
+                'quizaccess_proctoring_events',
+                $where . ' AND eventtype = :snapshottype',
+                $params + ['snapshottype' => 'monitoring_started'],
+                'id ASC',
+                'id, eventdetail',
+                0,
+                1
+            );
+            $decoded = $first ? json_decode((string)reset($first)->eventdetail, true) : null;
+            $snapshot = is_array($decoded) ? $decoded : null;
         }
         // In the order things happened on the student's machine; arrival order breaks ties.
         usort($events, function (array $a, array $b): int {
@@ -166,9 +185,76 @@ final class attempt_debug_log {
             'summary' => $summary,
             'eventcount' => $total,
             'truncated' => $total > count($events),
+            'eventlimit' => self::MAX_EVENTS,
             'events' => $events,
             'webcamcaptures' => $captures,
         ];
+    }
+
+    /**
+     * The names and addresses the student goes by, to keep them out of the log.
+     *
+     * @param int $userid Student.
+     * @return string[] Longest first, so a full name is replaced before its parts.
+     */
+    private static function student_names(int $userid): array {
+        global $DB;
+
+        $user = $DB->get_record(
+            'user',
+            ['id' => $userid],
+            'id, username, email, firstname, lastname, middlename, alternatename, firstnamephonetic, lastnamephonetic'
+        );
+        if (!$user) {
+            return [];
+        }
+        $names = [];
+        $fields = ['username', 'email', 'firstname', 'lastname', 'middlename', 'alternatename',
+            'firstnamephonetic', 'lastnamephonetic'];
+        foreach ($fields as $field) {
+            $value = trim((string)$user->$field);
+            // A one or two letter name would blank out half of every sentence.
+            if (\core_text::strlen($value) >= 3) {
+                $names[] = $value;
+            }
+        }
+        $names = array_unique($names);
+        usort($names, function (string $a, string $b): int {
+            return \core_text::strlen($b) <=> \core_text::strlen($a);
+        });
+        return $names;
+    }
+
+    /**
+     * Event detail with anything that names the student taken out.
+     *
+     * The log is meant to be attached to a ticket, and promises to identify the student by id
+     * only. A notification the student was sent is stored with its finished wording, which the
+     * [firstname] and [fullname] placeholders have already personalised, so that wording is left
+     * out; and the student's name is removed from any other text, wherever it turns up
+     * (Codex review).
+     *
+     * @param string $type Event type.
+     * @param array $detail Decoded event detail.
+     * @param string[] $names Output of student_names().
+     * @return array
+     */
+    private static function without_personal_text(string $type, array $detail, array $names): array {
+        if ($type === 'notification_sent') {
+            foreach (['subject', 'body'] as $field) {
+                if (isset($detail[$field]) && is_string($detail[$field])) {
+                    $detail[$field] = '[not exported: ' . \core_text::strlen($detail[$field]) . ' characters]';
+                }
+            }
+        }
+        if ($names) {
+            array_walk_recursive($detail, function (&$value) use ($names): void {
+                if (is_string($value) && $value !== '') {
+                    $value = str_ireplace($names, '[student]', $value);
+                }
+            });
+        }
+        return $detail;
     }
 
     /**
@@ -440,6 +526,11 @@ final class attempt_debug_log {
                 'total' => (int)$log['eventcount'],
             ]),
             'partial' => count($rows) < (int)$log['eventcount'],
+            // The download itself is cut for a very long attempt, and has to say so.
+            'truncated' => !empty($log['truncated']) ? get_string('debuglog:truncated', 'quizaccess_proctoring', (object)[
+                'kept' => count($log['events']),
+                'total' => (int)$log['eventcount'],
+            ]) : '',
             'capturecount' => count(array_filter($log['webcamcaptures'], function (array $capture): bool {
                 return $capture['hasimage'];
             })),

@@ -150,6 +150,69 @@ final class attempt_debug_log_test extends advanced_testcase {
     }
 
     /**
+     * The export never carries the student's name, even where an event stored it.
+     */
+    public function test_personal_text_is_kept_out_of_the_log(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $student = $this->getDataGenerator()->create_user(['firstname' => 'Marisol', 'lastname' => 'Okonkwo-Reyes']);
+        $start = 1700000000;
+        $DB->insert_record('quizaccess_proctoring_events', (object)[
+            'courseid' => 2, 'quizid' => 3, 'userid' => $student->id, 'attemptid' => 5, 'reportid' => 0,
+            'eventtype' => 'notification_sent', 'timemodified' => $start,
+            'eventdetail' => json_encode(['decision' => 'released', 'subject' => 'Hello Marisol',
+                'body' => 'Dear Marisol Okonkwo-Reyes, your attempt was released.', 'notificationid' => 7]),
+        ]);
+        $DB->insert_record('quizaccess_proctoring_events', (object)[
+            'courseid' => 2, 'quizid' => 3, 'userid' => $student->id, 'attemptid' => 5, 'reportid' => 0,
+            'eventtype' => 'warning_shown', 'timemodified' => $start + 1,
+            'eventdetail' => json_encode(['key' => 'screenshare', 'message' => 'MARISOL, share your screen again.']),
+        ]);
+
+        $log = attempt_debug_log::for_attempt(2, 3, (int)$student->id, 5, 6);
+        $json = json_encode($log);
+
+        $this->assertStringNotContainsStringIgnoringCase('marisol', $json);
+        $this->assertStringNotContainsStringIgnoringCase('okonkwo', $json);
+        $this->assertStringNotContainsString('your attempt was released', $json);
+        $this->assertSame('released', $log['events'][0]['detail']['decision']);
+        $this->assertSame(7, $log['events'][0]['detail']['notificationid']);
+        $this->assertSame('[student], share your screen again.', $log['events'][1]['detail']['message']);
+    }
+
+    /**
+     * An attempt past the limit keeps its newest events and its snapshot, and says it was cut.
+     */
+    public function test_long_attempt_keeps_its_newest_events(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $start = 1700000000;
+        $rows = [(object)['courseid' => 2, 'quizid' => 3, 'userid' => 4, 'attemptid' => 5, 'reportid' => 6,
+            'eventtype' => 'monitoring_started', 'timemodified' => $start,
+            'eventdetail' => json_encode(['version' => 1, 'webcam' => true, 'screen' => true, 'interval' => 30])]];
+        for ($i = 1; $i <= attempt_debug_log::MAX_EVENTS + 2; $i++) {
+            $rows[] = (object)['courseid' => 2, 'quizid' => 3, 'userid' => 4, 'attemptid' => 5, 'reportid' => 6,
+                'eventtype' => 'focus_lost', 'eventdetail' => '{}', 'timemodified' => $start + $i];
+        }
+        $DB->insert_records('quizaccess_proctoring_events', $rows);
+
+        $log = attempt_debug_log::for_attempt(2, 3, 4, 5, 6);
+
+        $this->assertTrue($log['truncated']);
+        $this->assertSame(attempt_debug_log::MAX_EVENTS + 3, $log['eventcount']);
+        $this->assertCount(attempt_debug_log::MAX_EVENTS, $log['events']);
+        $last = end($log['events']);
+        $this->assertSame($start + attempt_debug_log::MAX_EVENTS + 2, $last['timestamp'], 'the end of the attempt is kept');
+        $this->assertSame(30, $log['monitoring']['interval'], 'the snapshot survives the cut');
+        $this->assertNotContains('nosnapshot', array_column($log['issues'], 'code'));
+
+        $context = attempt_debug_log::template_context($log, 'https://example.com/dl');
+        $this->assertNotSame('', $context['truncated']);
+        $newest = end($context['events']);
+        $this->assertSame($last['id'], $newest['id'], 'the page lists the newest events of all');
+    }
+
+    /**
      * The tab lists the newest events and says when the download has more.
      */
     public function test_template_context_lists_events_and_download(): void {
