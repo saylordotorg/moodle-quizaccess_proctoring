@@ -699,6 +699,23 @@ if ($download === 'csv' && $studentid === null) {
     die;
 }
 
+// The raw record of one attempt as a JSON file, for diagnosing a problem a student ran into.
+// Everything in it is already on this report for the same viewer; it names the student by id only.
+if ($download === 'debuglog' && $selectedreport) {
+    require_once($CFG->libdir . '/filelib.php');
+    $debuglog = \quizaccess_proctoring\local\attempt_debug_log::for_attempt(
+        $courseid,
+        $cmid,
+        (int)$studentid,
+        (int)$selectedreport->status,
+        (int)$reportid
+    );
+    send_content_uncached(
+        json_encode($debuglog, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
+        \quizaccess_proctoring\local\attempt_debug_log::filename($debuglog)
+    );
+}
+
 echo $OUTPUT->header();
 
 $backbutton = new moodle_url('/mod/quiz/view.php', ['id' => $cmid]);
@@ -2141,6 +2158,23 @@ if (
             'captures' => $capturescontext,
             'activity' => $activitycontext,
             'hasevents' => !empty($eventrecords),
+            // The unfiltered record of the attempt, with its JSON export.
+            'debuglog' => \quizaccess_proctoring\local\attempt_debug_log::template_context(
+                \quizaccess_proctoring\local\attempt_debug_log::for_attempt(
+                    (int)$courseid,
+                    (int)$cmid,
+                    (int)$studentid,
+                    (int)$attemptid,
+                    (int)$reportid
+                ),
+                (new moodle_url('/mod/quiz/accessrule/proctoring/report.php', [
+                    'courseid' => $courseid,
+                    'cmid' => $cmid,
+                    'studentid' => $studentid,
+                    'reportid' => $reportid,
+                    'download' => 'debuglog',
+                ]))->out(false)
+            ),
             'collaboration' => $collaboration,
             'idverification' => $idvcontext,
             'resetidv' => $idvcontext && has_capability('quizaccess/proctoring:manageoverrides', $context) ? [

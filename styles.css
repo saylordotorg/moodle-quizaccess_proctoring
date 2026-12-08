@@ -5040,3 +5040,45 @@ body.quizaccess-proctoring-rfs-page .quizaccess-proctoring-rfs-savebar [type="su
     min-height: 2.5em;
     white-space: normal;
 }
+
+/* Debug log tab on the attempt report: raw, technical, and wide. */
+.proctoring-debuglog-intro {
+    max-width: 720px;
+    color: #43505d;
+}
+.proctoring-debuglog-facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 28px;
+    margin: 0;
+    font-size: 0.875rem;
+}
+.proctoring-debuglog-facts dt {
+    font-weight: 600;
+    color: #5a6673;
+}
+.proctoring-debuglog-facts dd {
+    margin: 0;
+    font-family: monospace;
+}
+.proctoring-debuglog-scroll {
+    max-height: 520px;
+    overflow: auto;
+}
+.proctoring-debuglog-table {
+    font-family: monospace;
+    font-size: 0.8125rem;
+}
+.proctoring-debuglog-table td,
+.proctoring-debuglog-table th {
+    white-space: nowrap;
+}
+.proctoring-debuglog-table td.proctoring-debuglog-detail {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    min-width: 280px;
+}
+.proctoring-debuglog-events > summary {
+    cursor: pointer;
+    font-weight: 600;
+}

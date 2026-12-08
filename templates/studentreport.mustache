@@ -88,6 +88,20 @@
             "routinehide": "Hide routine events",
             "routinenote": "— cursor moves at the window edge and similar noise. Almost never meaningful.",
             "routine": [{"time": "14:41:10", "code": "mouse_left_window", "extra": ""}]
+        },
+        "debuglog": {
+            "downloadurl": "https://example.com/report.php?download=debuglog",
+            "facts": [{"label": "Attempt", "value": "42 (finished)"}],
+            "capturecount": 118,
+            "hasissues": true,
+            "issues": [{"message": "screen_share_stopped (persistent_monitor_unavailable) was logged 47 times, typically 15s apart."}],
+            "hassummary": true,
+            "summary": [{"type": "screen_share_stopped", "reason": "persistent_monitor_unavailable", "count": 47, "first": "14:41:10", "last": "14:58:02", "gap": "15s"}],
+            "hasevents": true,
+            "eventsheading": "Raw events (1 of 1)",
+            "partial": false,
+            "truncated": "",
+            "events": [{"id": 9001, "time": "14:41:10", "delay": "2s", "late": false, "type": "screen_share_stopped", "visibility": "visible", "hasscreenshot": false, "detail": "{\"reason\":\"persistent_monitor_unavailable\"}"}]
         }
     }
 }}
@@ -115,6 +129,11 @@
         <a class="nav-link" id="proctoring-report-activity-tab" data-toggle="tab" data-bs-toggle="tab" href="#proctoring-report-activity" role="tab" aria-controls="proctoring-report-activity" aria-selected="false">{{#str}}reporttab:activity, quizaccess_proctoring{{/str}}</a>
     </li>
     {{/hasevents}}
+    {{#debuglog}}
+    <li class="nav-item" role="presentation">
+        <a class="nav-link" id="proctoring-report-debuglog-tab" data-toggle="tab" data-bs-toggle="tab" href="#proctoring-report-debuglog" role="tab" aria-controls="proctoring-report-debuglog" aria-selected="false">{{#str}}reporttab:debuglog, quizaccess_proctoring{{/str}}</a>
+    </li>
+    {{/debuglog}}
 </ul>
 
 <div class="tab-content proctoring-report-tab-content" id="proctoring-report-tabs-content">
@@ -767,6 +786,86 @@
 {{/activity}}
 </div>
 {{/hasevents}}
+
+{{! The unfiltered record of the attempt, for diagnosing a problem rather than judging one. }}
+{{#debuglog}}
+<div class="tab-pane fade" id="proctoring-report-debuglog" role="tabpanel" aria-labelledby="proctoring-report-debuglog-tab">
+<div class="proctoring-debuglog card card-body mt-3">
+    <div class="d-flex flex-wrap align-items-start justify-content-between">
+        <p class="proctoring-debuglog-intro mb-2">{{#str}}debuglog:intro, quizaccess_proctoring{{/str}}</p>
+        <a class="btn btn-secondary btn-sm mb-2" href="{{downloadurl}}">{{#str}}debuglog:download, quizaccess_proctoring{{/str}}</a>
+    </div>
+
+    {{#truncated}}<div class="alert alert-warning py-2">{{truncated}}</div>{{/truncated}}
+    <dl class="proctoring-debuglog-facts">
+        {{#facts}}<div><dt>{{label}}</dt><dd>{{value}}</dd></div>{{/facts}}
+        <div><dt>{{#str}}debuglog:factcaptures, quizaccess_proctoring{{/str}}</dt><dd>{{capturecount}}</dd></div>
+    </dl>
+
+    <h5 class="h6 mt-3">{{#str}}debuglog:issuesheading, quizaccess_proctoring{{/str}}</h5>
+    {{#hasissues}}
+    <ul class="proctoring-debuglog-issues">
+        {{#issues}}<li>{{message}}</li>{{/issues}}
+    </ul>
+    {{/hasissues}}
+    {{^hasissues}}<p class="text-muted">{{#str}}debuglog:noissues, quizaccess_proctoring{{/str}}</p>{{/hasissues}}
+
+    {{#hassummary}}
+    <h5 class="h6 mt-3">{{#str}}debuglog:summaryheading, quizaccess_proctoring{{/str}}</h5>
+    <div class="proctoring-debuglog-scroll">
+    <table class="table table-sm proctoring-debuglog-table">
+        <thead><tr>
+            <th scope="col">{{#str}}debuglog:colevent, quizaccess_proctoring{{/str}}</th>
+            <th scope="col">{{#str}}debuglog:colreason, quizaccess_proctoring{{/str}}</th>
+            <th scope="col">{{#str}}debuglog:colcount, quizaccess_proctoring{{/str}}</th>
+            <th scope="col">{{#str}}debuglog:colfirst, quizaccess_proctoring{{/str}}</th>
+            <th scope="col">{{#str}}debuglog:collast, quizaccess_proctoring{{/str}}</th>
+            <th scope="col">{{#str}}debuglog:colgap, quizaccess_proctoring{{/str}}</th>
+        </tr></thead>
+        <tbody>
+        {{#summary}}
+        <tr><td>{{type}}</td><td>{{reason}}</td><td>{{count}}</td><td>{{first}}</td><td>{{last}}</td><td>{{gap}}</td></tr>
+        {{/summary}}
+        </tbody>
+    </table>
+    </div>
+    {{/hassummary}}
+
+    {{#hasevents}}
+    <details class="proctoring-debuglog-events mt-3">
+        <summary>{{eventsheading}}</summary>
+        {{#partial}}<p class="text-muted small mt-2">{{#str}}debuglog:partial, quizaccess_proctoring{{/str}}</p>{{/partial}}
+        <div class="proctoring-debuglog-scroll">
+        <table class="table table-sm proctoring-debuglog-table">
+            <thead><tr>
+                <th scope="col">{{#str}}debuglog:colid, quizaccess_proctoring{{/str}}</th>
+                <th scope="col">{{#str}}debuglog:coltime, quizaccess_proctoring{{/str}}</th>
+                <th scope="col">{{#str}}debuglog:coldelay, quizaccess_proctoring{{/str}}</th>
+                <th scope="col">{{#str}}debuglog:colevent, quizaccess_proctoring{{/str}}</th>
+                <th scope="col">{{#str}}debuglog:colvisibility, quizaccess_proctoring{{/str}}</th>
+                <th scope="col">{{#str}}debuglog:colscreenshot, quizaccess_proctoring{{/str}}</th>
+                <th scope="col">{{#str}}debuglog:coldetail, quizaccess_proctoring{{/str}}</th>
+            </tr></thead>
+            <tbody>
+            {{#events}}
+            <tr>
+                <td>{{id}}</td>
+                <td>{{time}}</td>
+                <td{{#late}} class="text-danger"{{/late}}>{{delay}}</td>
+                <td>{{type}}</td>
+                <td>{{visibility}}</td>
+                <td>{{#hasscreenshot}}{{#str}}yes{{/str}}{{/hasscreenshot}}</td>
+                <td class="proctoring-debuglog-detail">{{detail}}</td>
+            </tr>
+            {{/events}}
+            </tbody>
+        </table>
+        </div>
+    </details>
+    {{/hasevents}}
+</div>
+</div>
+{{/debuglog}}
 
 </div>
 </div>
