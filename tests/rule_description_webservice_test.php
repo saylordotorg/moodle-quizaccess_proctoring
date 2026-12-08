@@ -79,6 +79,39 @@ final class rule_description_webservice_test extends advanced_testcase {
     }
 
     /**
+     * A student whose browser is turned away is not asked to open a webcam in the app's copy of
+     * the messages either (CPIT-538, Codex review).
+     */
+    public function test_webservice_description_leaves_out_the_webcam_line_when_turned_away(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $quizobj = $this->create_quizobj();
+        $messages = function () use ($quizobj): array {
+            $rule = new class ($quizobj, time()) extends \quizaccess_proctoring {
+                /**
+                 * Report a web service request, as the Moodle app makes.
+                 *
+                 * @return bool
+                 */
+                protected function is_web_service_request(): bool {
+                    return true;
+                }
+            };
+            return $rule->description();
+        };
+        $webcamline = clean_param(get_string('proctoringheader', 'quizaccess_proctoring'), PARAM_TEXT);
+        \core_useragent::instance(true, 'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:131.0) Gecko/20100101 Firefox/131.0');
+
+        $this->assertContains($webcamline, $messages());
+
+        set_config('allowedbrowsers', 'chromeedge', 'quizaccess_proctoring');
+        $this->assertNotContains($webcamline, $messages());
+        foreach ($messages() as $message) {
+            $this->assertSame($message, validate_param($message, PARAM_TEXT));
+        }
+    }
+
+    /**
      * Where phones must share a screen, the app sends the student to a computer, not to a phone
      * browser that cannot take the exam either (Codex review).
      */

@@ -46,22 +46,25 @@ final class device {
     /** @var string Browser family: Safari, and every browser on an iPhone or iPad, which runs Safari's engine. */
     public const BROWSER_SAFARI = 'safari';
 
-    /** @var string Browser family: anything else (Opera, Samsung Internet, unknown). */
+    /** @var string Browser family: Opera, which is Chrome underneath but names itself. */
+    public const BROWSER_OPERA = 'opera';
+
+    /** @var string Browser family: anything else (Samsung Internet, old Opera, unknown). */
     public const BROWSER_OTHER = 'other';
 
     /** @var string Browser policy: any browser may start the exam. */
     public const BROWSERS_ANY = 'any';
 
-    /** @var string Browser policy: Chrome, Edge or Firefox; not Safari. */
+    /** @var string Browser policy: Chrome, Edge, Opera or Firefox; not Safari. */
     public const BROWSERS_NO_SAFARI = 'nosafari';
 
-    /** @var string Browser policy: Chrome or Edge only. */
+    /** @var string Browser policy: Chrome, Edge or Opera only. */
     public const BROWSERS_CHROME_EDGE = 'chromeedge';
 
     /** @var array<string, string[]> Browser policy => families allowed to start an attempt. */
     public const BROWSER_POLICIES = [
-        self::BROWSERS_NO_SAFARI => [self::BROWSER_CHROME, self::BROWSER_EDGE, self::BROWSER_FIREFOX],
-        self::BROWSERS_CHROME_EDGE => [self::BROWSER_CHROME, self::BROWSER_EDGE],
+        self::BROWSERS_NO_SAFARI => [self::BROWSER_CHROME, self::BROWSER_EDGE, self::BROWSER_OPERA, self::BROWSER_FIREFOX],
+        self::BROWSERS_CHROME_EDGE => [self::BROWSER_CHROME, self::BROWSER_EDGE, self::BROWSER_OPERA],
     ];
 
     /**
@@ -69,7 +72,9 @@ final class device {
      *
      * Every browser on an iPhone or iPad runs Safari's engine and has Safari's limits whatever its
      * name, so Chrome, Edge and Firefox there count as Safari. Brave and Vivaldi report themselves
-     * as Chrome and are Chrome underneath, so they count as Chrome. A user agent can be changed
+     * as Chrome and are Chrome underneath, so they count as Chrome. Opera is Chrome underneath too
+     * but names itself (OPR/), so it is a family of its own, allowed wherever Chrome is (CPIT-538);
+     * Opera Mini and the pre-2013 Opera are not. A user agent can be changed
      * by the student, so this is a gate for honest students, not proof.
      *
      * @param string|null $useragent User agent; null reads the current request's.
@@ -83,7 +88,10 @@ final class device {
         if (preg_match('~\bEdg(?:e|A)?/~', $useragent)) {
             return self::BROWSER_EDGE;
         }
-        if (preg_match('~\b(?:OPR|Opera|SamsungBrowser|UCBrowser|YaBrowser)/~', $useragent)) {
+        if (preg_match('~\bOPR/~', $useragent)) {
+            return self::BROWSER_OPERA;
+        }
+        if (preg_match('~\b(?:Opera|SamsungBrowser|UCBrowser|YaBrowser)/~', $useragent)) {
             return self::BROWSER_OTHER;
         }
         if (preg_match('~\bFirefox/~', $useragent)) {
