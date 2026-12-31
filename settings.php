@@ -1064,7 +1064,7 @@ if ($canmanageproctoring) {
             'quizaccess_proctoring/aireviewopenaimodel',
             get_string('setting:aireviewopenaimodel', 'quizaccess_proctoring'),
             get_string('setting:aireviewopenaimodel_desc', 'quizaccess_proctoring'),
-            'gpt-4.1-mini',
+            'gpt-5.4-mini',
             PARAM_TEXT
         ));
 
