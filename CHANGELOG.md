@@ -1,6 +1,12 @@
 # Changelog
 All notable changes to this project will be documented in this file.
 
+# v1.25.5 — 2026-12-30
+- **AI image review moves to a model that is not being shut down.** OpenAI removes `gpt-4.1-mini` on 14 January 2027; after that, every OpenAI image review would fail. The default is now `gpt-5.4-mini`, and the upgrade moves a site still on `gpt-4.1-mini`. Any other model an administrator chose is kept.
+  - OpenAI's suggested replacement, `gpt-6-luna`, was not used: on made-up test images it scored a second person at the desk as no evidence, where `gpt-4.1-mini` and `gpt-5.4-mini` both escalated it.
+  - `gpt-5.4-mini` gives ordinary webcam views lower scores than `gpt-4.1-mini` did, so expect fewer "Inconclusive" results on them. The verdict still only adds to a hold; it never releases one.
+  - Newer models can use the reply's length limit for reasoning and return a cut-off verdict. The request now turns reasoning off for them.
+
 # v1.25.4 — 2026-12-01
 - **A student who is turned away sees that first (CPIT-538, Student Affairs).** On an exam that does not allow the student's browser, or that needs a computer when they are on a phone or tablet, the quiz page still opened with the bold line "To continue with this quiz attempt you must open your webcam…", and the reason they could not start was in plain text further down. The webcam line is now left out for a student who cannot start, and the message saying which browser or device to use is the bold line. Students who can start see the page as before.
   - The Moodle app still receives the message as plain text, and it too is no longer sent the webcam line for a student who is turned away.

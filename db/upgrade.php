@@ -1652,6 +1652,17 @@ function xmldb_quizaccess_proctoring_upgrade($oldversion) {
         upgrade_plugin_savepoint(true, 2026111701, 'quizaccess', 'proctoring');
     }
 
+    if ($oldversion < 2026123000) {
+        // OpenAI shuts gpt-4.1-mini down on 14 January 2027. Sites that saved the settings page hold
+        // the old default; move exactly those and leave any other model an administrator chose.
+        $current = trim((string)get_config('quizaccess_proctoring', 'aireviewopenaimodel'));
+        if (in_array($current, ['gpt-4.1-mini', 'gpt-4.1-mini-2025-04-14'], true)) {
+            set_config('aireviewopenaimodel', 'gpt-5.4-mini', 'quizaccess_proctoring');
+        }
+
+        upgrade_plugin_savepoint(true, 2026123000, 'quizaccess', 'proctoring');
+    }
+
     return true;
 }
 

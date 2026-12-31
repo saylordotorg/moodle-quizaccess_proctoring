@@ -1308,7 +1308,7 @@ function quizaccess_proctoring_get_ai_review_settings(): array {
         'provider' => $provider,
         'desktopmode' => $desktopmode,
         'openaiapikey' => (string)get_config('quizaccess_proctoring', 'aireviewopenaiapikey'),
-        'openaimodel' => trim((string)get_config('quizaccess_proctoring', 'aireviewopenaimodel')) ?: 'gpt-4.1-mini',
+        'openaimodel' => trim((string)get_config('quizaccess_proctoring', 'aireviewopenaimodel')) ?: 'gpt-5.4-mini',
         'anthropicapikey' => (string)get_config('quizaccess_proctoring', 'aireviewanthropicapikey'),
         'anthropicmodel' => trim((string)get_config('quizaccess_proctoring', 'aireviewanthropicmodel')) ?:
             'claude-sonnet-4-5-20250929',
@@ -4200,14 +4200,14 @@ function quizaccess_proctoring_extract_json_object(string $text): ?array {
 }
 
 /**
- * Call OpenAI Responses API for proctoring image review.
+ * Build the OpenAI Responses API request for a proctoring image review.
  *
  * @param stdClass $review AI review row.
  * @param array $images Image data rows.
  * @param array $settings Normalized AI review settings.
- * @return array|null Parsed structured result.
+ * @return array Request body.
  */
-function quizaccess_proctoring_call_openai_image_review(stdClass $review, array $images, array $settings): ?array {
+function quizaccess_proctoring_openai_review_payload(stdClass $review, array $images, array $settings): array {
     $content = [[
         'type' => 'input_text',
         'text' => quizaccess_proctoring_build_ai_review_prompt($review, count($images), $settings),
@@ -4240,6 +4240,26 @@ function quizaccess_proctoring_call_openai_image_review(stdClass $review, array 
         ],
         'max_output_tokens' => 700,
     ];
+
+    // From GPT-5.1 on, a model can spend the 700 tokens thinking and return a verdict cut off
+    // part-way, which is saved as a failed review. Turn that off. Older models reject the option.
+    if (preg_match('/^gpt-(?:5\.\d|[6-9])/', $settings['openaimodel'])) {
+        $payload['reasoning'] = ['effort' => 'none'];
+    }
+
+    return $payload;
+}
+
+/**
+ * Call OpenAI Responses API for proctoring image review.
+ *
+ * @param stdClass $review AI review row.
+ * @param array $images Image data rows.
+ * @param array $settings Normalized AI review settings.
+ * @return array|null Parsed structured result.
+ */
+function quizaccess_proctoring_call_openai_image_review(stdClass $review, array $images, array $settings): ?array {
+    $payload = quizaccess_proctoring_openai_review_payload($review, $images, $settings);
 
     $curl = new curl();
     $options = [
